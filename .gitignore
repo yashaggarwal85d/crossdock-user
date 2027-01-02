@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+company-ca.pem
+crossdock*.tar*
+crossdock_build/
+__pycache__/

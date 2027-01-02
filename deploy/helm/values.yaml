@@ -1,0 +1,60 @@
+# helm install crossdock deploy/helm --set image=registry.example.com/etl/crossdock:1 \
+#   --set-file settings.env=.env
+# The hub starts every load as pods of its own, next to it in the same namespace.
+
+image: crossdock:latest
+# Name of a secret for the registry; it must exist. Empty: the registry needs no login.
+imagePullSecret: ""
+
+settings:
+  # The settings of the app, as in .env.example. They become one secret, for the hub and its loads.
+  env: ""
+  # The certificate authority of your company (PEM). Not needed if CA_CERT is in `env`.
+  caCert: ""
+  # Or a secret of your own with the key `.env`, and `ca.pem` if CA_CERT_FILE in it is
+  # /etc/crossdock/ca.pem.
+  existingSecret: ""
+
+# Tries the state database and every connection before the hub starts, from inside the cluster.
+preflight: true
+
+service:
+  type: ClusterIP          # or NodePort, LoadBalancer
+  port: 9096
+  nodePort: null
+
+ingress:
+  enabled: false
+  className: ""
+  host: crossdock.example.com
+  annotations: {}
+  tlsSecret: ""
+
+serviceAccount:
+  # The hub needs the rights in templates/access.yaml. false: use an account that has them.
+  create: true
+  name: ""
+
+# History of the runs, and the state if STATE_DB is a file.
+storage:
+  enabled: true
+  size: 5Gi
+  className: ""
+
+hub:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "2", memory: 2Gi }
+
+# One pod of a load. A load never takes more memory than its pod has: less only makes it slower.
+# Empty values keep what the app has built in, or what K8S_RUN_* in the settings says.
+runs:
+  cpuRequest: ""
+  memoryRequest: ""
+  storageRequest: ""
+  cpuLimit: ""
+  memoryLimit: ""
+  storageLimit: ""
+
+nodeSelector: {}
+tolerations: []

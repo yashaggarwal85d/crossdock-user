@@ -1,0 +1,19 @@
+# Tests run right after a table is built. If one fails, nothing that is made of the table is built.
+models:
+  - name: stg_orders
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: customer_id
+        data_tests:
+          - relationships:
+              arguments: { to: ref('stg_customers'), field: customer_id }
+              config: { severity: warn }     # noted, but nothing is stopped
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: { values: [NEW, PAID, SENT, CANCELLED] }
+  - name: stg_customers
+    columns:
+      - name: customer_id
+        data_tests: [not_null, unique]

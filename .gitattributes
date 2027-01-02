@@ -1,0 +1,2 @@
+# Scripts run on Linux, also when they are sent from Windows.
+* text=auto eol=lf

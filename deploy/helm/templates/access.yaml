@@ -1,0 +1,30 @@
+{{- if .Values.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "x.account" . }}
+  labels: {{- include "x.labels" . | nindent 4 }}
+---
+# What the hub does in its namespace: one job, deployment or stateful set for each load, its logs,
+# and the state of its pods.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "x.name" . }}
+  labels: {{- include "x.labels" . | nindent 4 }}
+rules:
+  - { apiGroups: [apps], resources: [deployments, statefulsets], verbs: [create, get, list, patch, delete] }
+  - { apiGroups: [batch], resources: [jobs], verbs: [create, get, list, patch, delete] }
+  - { apiGroups: [""], resources: [pods], verbs: [create, get, list, patch] }
+  - { apiGroups: [""], resources: [resourcequotas, events], verbs: [list] }
+  - { apiGroups: [""], resources: [pods/log, pods/proxy], verbs: [get, create] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "x.name" . }}
+  labels: {{- include "x.labels" . | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ include "x.name" . }} }
+subjects:
+  - { kind: ServiceAccount, name: {{ include "x.account" . }}, namespace: {{ .Release.Namespace }} }
+{{- end }}

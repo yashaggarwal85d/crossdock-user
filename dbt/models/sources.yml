@@ -1,0 +1,6 @@
+sources:
+  - name: bronze
+    schema: bronze                 # the schema into which the loads write
+    tables:
+      - name: orders
+      - name: customers

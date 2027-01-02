@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "x.name" . }}
+  labels: {{- include "x.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Two hubs at once would both start what is due.
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: {{ include "x.name" . }} }
+  template:
+    metadata:
+      labels:
+        app: {{ include "x.name" . }}
+        {{- include "x.labels" . | nindent 8 }}
+      annotations:
+        checksum/settings: {{ .Values.settings | toJson | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "x.account" . }}
+      {{- with .Values.imagePullSecret }}
+      imagePullSecrets: [{ name: {{ . }} }]
+      {{- end }}
+      securityContext: { runAsNonRoot: true, runAsUser: 185, fsGroup: 185, seccompProfile: { type: RuntimeDefault } }
+      {{- if .Values.preflight }}
+      initContainers:
+        - name: preflight
+          args:
+            {{- include "x.arguments" . | nindent 12 }}
+            - --check
+          {{- include "x.container" . | nindent 10 }}
+      {{- end }}
+      containers:
+        - name: hub
+          args: {{- include "x.arguments" . | nindent 12 }}
+          ports: [{ name: http, containerPort: 9096 }]
+          readinessProbe: { httpGet: { path: /hub/health, port: http }, periodSeconds: 5, failureThreshold: 24 }
+          livenessProbe: { httpGet: { path: /hub/health, port: http }, initialDelaySeconds: 60, periodSeconds: 20, timeoutSeconds: 10, failureThreshold: 6 }
+          {{- include "x.container" . | nindent 10 }}
+      volumes:
+        - name: settings
+          secret: { secretName: {{ include "x.settings" . }} }
+        - name: data
+          {{- if .Values.storage.enabled }}
+          persistentVolumeClaim: { claimName: {{ include "x.name" . }}-data }
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- if .Values.storage.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "x.name" . }}-data
+  labels: {{- include "x.labels" . | nindent 4 }}
+  annotations: { helm.sh/resource-policy: keep }
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.storage.className }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources: { requests: { storage: {{ .Values.storage.size }} } }
+{{- end }}
+{{- if not .Values.settings.existingSecret }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "x.settings" . }}
+  labels: {{- include "x.labels" . | nindent 4 }}
+stringData:
+  .env: |
+    {{- .Values.settings.env | nindent 4 }}
+    {{- if .Values.settings.caCert }}
+    CA_CERT_FILE=/etc/crossdock/ca.pem
+    {{- end }}
+  {{- with .Values.settings.caCert }}
+  ca.pem: |
+    {{- . | nindent 4 }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,23 @@
+# A small dbt project to copy from. Point DBT_PROJECT in .env at your copy.
+#
+# bronze: tables that the loads fill (models/sources.yml)
+# silver: the same rows, cleaned: one row for each key, readable names, right types
+# gold:   answers for people and dashboards
+#
+# There is no profiles.yml here: the app writes the login itself and keeps the password out of files.
+
+name: shop
+version: "1.0"
+
+vars:
+  # The app gives these when a load plan has start_date and end_date.
+  start_date: null
+  end_date: null
+
+models:
+  shop:
+    silver:
+      +schema: silver
+    gold:
+      +schema: gold
+      +materialized: table

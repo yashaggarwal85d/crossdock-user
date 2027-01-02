@@ -1,0 +1,29 @@
+# The app on one machine, after make image HOST=localhost: docker compose up -d, then
+# http://localhost:9096/ui
+# With workflows of your own in workflows/: docker compose up -d --build
+# It works without any settings: it asks in the browser for what it needs, and keeps it, the state
+# and the history in the volume. Settings of an .env next to this file win (see .env.example).
+services:
+  hub:
+    image: ${RUN_IMAGE:-${CROSSDOCK_IMAGE:-crossdock-app:latest}}
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      args: { IMAGE: "${CROSSDOCK_IMAGE:-crossdock-app:latest}" }
+    command: [serve, --bind, "0.0.0.0:9096", --data-dir, /work/hub_data]
+    env_file: [{ path: .env, required: false }]
+    ports: ["${HUB_PORT:-9096}:9096"]
+    volumes: ["work:/work"]
+    # The hub passes a stop on to the loads, which then store what they have read.
+    environment: { HUB_STOPS_LOADS: "true" }
+    stop_grace_period: 2m
+    restart: unless-stopped
+    # A limit is noticed: loads get slower, and are not killed.
+    mem_limit: ${MEMORY:-0}
+    cpus: ${CPUS:-0}
+    healthcheck:
+      test: [CMD, curl, -sf, -m, "5", "http://127.0.0.1:9096/hub/health"]
+      interval: 15s
+      start_period: 30s
+volumes:
+  work:
